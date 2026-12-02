@@ -15,6 +15,7 @@ import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { buildBoardSnapshot, projectFor } from "../src/board-view-model.mjs";
+import { readRouterProjectIndex } from "../src/router-projects.mjs";
 import { settledLabel } from "../src/board-stuck-model.mjs";
 import { extractCodexTelemetry } from "../src/board-telemetry-model.mjs";
 import { readBoardBrief } from "./board-brief.mjs";
@@ -22,7 +23,7 @@ import { tokyoDate } from "../src/board-morning-brief.mjs";
 
 const execFileAsync = promisify(execFile);
 const DAY = 24 * 60 * 60 * 1000;
-const CODEX_LIMIT = 80;
+const CODEX_LIMIT = 400;
 const CODEX_HEAD_BYTES = 2 * 1024 * 1024;
 const CODEX_TAIL_BYTES = 4 * 1024 * 1024;
 
@@ -111,7 +112,17 @@ export function executorTicketId(prompt) {
   return /"ticket_id"\s*:\s*"([0-9a-f]{32})"/i.exec(text(prompt))?.[1] ?? "";
 }
 
-function parseCodexFile(head, tail, mtimeMs, now, catalog, size = 0) {
+export function codexReferenceNow(now, times = []) {
+  return Math.max(now, ...times.filter((value) => Number.isFinite(value)));
+}
+
+export function codexStatusFor({ openTurn, lastCompleted = 0, lastAborted = 0, idleFor = Infinity, recentMinutes = 30 }) {
+  if (openTurn) return idleFor > recentMinutes * 60_000 ? "suspected" : "running";
+  if (lastAborted > lastCompleted) return "stuck";
+  return idleFor <= recentMinutes * 60_000 ? "running" : "done";
+}
+
+function parseCodexFile(head, tail, mtimeMs, now, catalog, size = 0, referenceNow = now, routerIndex = null) {
   const headRows = jsonLines(head);
   const tailRows = jsonLines(tail);
   const metaRow = headRows.find((row) => row?.type === "session_meta");
@@ -159,17 +170,17 @@ function parseCodexFile(head, tail, mtimeMs, now, catalog, size = 0) {
     }
   }
   const cwd = text(meta.cwd) || text((meta.runtime_workspace_roots ?? [])[0]);
-  const project = projectFor({ path: cwd });
   const indexed = catalog.index.get(text(meta.id));
   const stored = catalog.rows.get(text(meta.id));
   const ticketId = executorTicketId(executorPrompt) || ticketFromDirectory(cwd);
+  const baseProject = projectFor({ path: cwd, threadId: text(meta.id), routerIndex });
   const title = [indexed, text(stored?.name), text(stored?.title), firstLine(executorTitle(rawPrompt || stored?.title)), firstLine(prompt)]
     .map(text)
-    .find((value) => value && !badTitle(value)) || `${project.name} · Codex`;
+    .find((value) => value && !badTitle(value)) || `${baseProject.name} · Codex`;
+  const project = projectFor({ path: cwd, title, threadId: text(meta.id), routerIndex });
   const openTurn = lastStarted > Math.max(lastCompleted, lastAborted);
-  const idleFor = now - (lastEventAt || mtimeMs);
-  const status = openTurn ? (idleFor > 30 * 60_000 ? "suspected" : "running")
-    : lastAborted > lastCompleted ? "stuck" : "done";
+  const idleFor = Math.max(0, referenceNow - (lastEventAt || mtimeMs));
+  const status = codexStatusFor({ openTurn, lastCompleted, lastAborted, idleFor });
   const archived = stored?.archived === 1 || Number(stored?.archived_at ?? 0) > 0;
   const telemetry = extractCodexTelemetry([...headRows, ...tailRows], {
     openTurn,
@@ -186,7 +197,7 @@ function parseCodexFile(head, tail, mtimeMs, now, catalog, size = 0) {
     source: "codex",
     status,
     archived,
-    updatedAt: new Date(mtimeMs).toISOString(),
+    updatedAt: new Date(Math.max(mtimeMs, lastEventAt || 0)).toISOString(),
     threadId: text(meta.id) || undefined,
     parentThreadId: text(meta.parent_thread_id) || undefined,
     ticketId: ticketId || undefined,
@@ -252,7 +263,7 @@ async function readCodexCatalog(home) {
   return { index, rows };
 }
 
-async function readCodexSource({ home, now }) {
+async function readCodexSource({ home, now, routerIndex = null }) {
   const root = path.join(home, ".codex", "sessions", "2026");
   try {
     await fs.access(root);
@@ -269,17 +280,18 @@ async function readCodexSource({ home, now }) {
     } catch { /* file left during the scan */ }
   }
   recent.sort((a, b) => b.stat.mtimeMs - a.stat.mtimeMs);
+  const referenceNow = codexReferenceNow(now, recent.map(({ stat }) => stat.mtimeMs));
   const chosen = recent.slice(0, CODEX_LIMIT);
   const rows = (await Promise.all(chosen.map(async ({ file, stat }) => {
     try {
       const [head, tail] = await Promise.all([readHead(file, CODEX_HEAD_BYTES), readTail(file, CODEX_TAIL_BYTES)]);
-      return parseCodexFile(head, tail, stat.mtimeMs, now, catalog, stat.size);
+      return parseCodexFile(head, tail, stat.mtimeMs, now, catalog, stat.size, referenceNow, routerIndex);
     } catch {
       return null;
     }
   }))).filter(Boolean);
   const conversations = rows.filter((row) => !noiseTitle(row.title)).map(({ lastEvent, lastEventAt, cwd, ...row }) => row);
-  const done = rows.filter((row) => !row.archived && !noiseTitle(row.title) && row.status === "done" && now - Date.parse(row.updatedAt) <= 2 * DAY)
+  const done = rows.filter((row) => !row.archived && !noiseTitle(row.title) && row.status === "done" && referenceNow - Date.parse(row.updatedAt) <= 2 * DAY)
     .slice(0, 6)
     .map((row) => ({
       id: `codex-done:${row.threadId || row.id}`,
@@ -292,7 +304,7 @@ async function readCodexSource({ home, now }) {
       at: row.updatedAt,
       ticketId: row.ticketId,
     }));
-  const stuck = rows.filter((row) => !row.archived && !noiseTitle(row.title) && ["stuck", "suspected"].includes(row.status) && now - Date.parse(row.updatedAt) <= 7 * DAY)
+  const stuck = rows.filter((row) => !row.archived && !noiseTitle(row.title) && ["stuck", "suspected"].includes(row.status) && referenceNow - Date.parse(row.updatedAt) <= 7 * DAY)
     .slice(0, 8)
     .map((row) => ({
       id: `codex-stuck:${row.threadId || row.id}`,
@@ -324,7 +336,7 @@ async function fetchJson(url, timeoutMs = 2200) {
   return response.json();
 }
 
-async function readSuperagentSource({ env, now }) {
+async function readSuperagentSource({ env, now, routerIndex = null }) {
   const base = (env.PSA_SUPERAGENT_URL || "http://127.0.0.1:3082").replace(/\/$/, "");
   let state;
   try {
@@ -343,7 +355,7 @@ async function readSuperagentSource({ env, now }) {
     settle("threads?filter=all&limit=100"),
   ]);
   const repo = text(state?.setup?.accounts?.repository) || "Javey-Li/FretSense";
-  const project = projectFor({ path: repo, title: "Fret Sense", repo });
+  const project = projectFor({ path: repo, title: "Fret Sense", repo, routerIndex });
   const threadRows = Array.isArray(threads?.items) ? threads.items : [];
   const endedById = new Map((Array.isArray(endedTickets?.items) ? endedTickets.items : []).map((row) => [text(row.id), row]));
   const settled = [];
@@ -506,7 +518,7 @@ async function t3Threads(bin, projectId, env) {
   return JSON.parse(stdout.slice(start, end + 1));
 }
 
-async function readT3Source({ env, home, now }) {
+async function readT3Source({ env, home, now, routerIndex = null }) {
   const origin = (env.T3_ORIGIN || "http://127.0.0.1:3773").replace(/\/$/, "");
   let descriptor;
   try {
@@ -551,7 +563,7 @@ async function readT3Source({ env, home, now }) {
   const rows = groups.flatMap((group) => group.rows.map((row) => ({ ...row, project: group.project })));
   const bindings = readT3TicketBindings(env.PSA_T3_BINDINGS_FILE);
   const conversations = rows.filter((row) => !noiseTitle(row.title)).map((row) => {
-    const project = projectFor({ path: text(row.project.workspace_root), title: text(row.project.title) });
+    const project = projectFor({ path: text(row.project.workspace_root), title: text(row.project.title), routerIndex });
     const status = text(row.status);
     const binding = bindings.get(text(row.threadId));
     return {
@@ -578,7 +590,7 @@ async function readT3Source({ env, home, now }) {
     && now - Date.parse(iso(row.updatedAt) || 0) <= 2 * DAY)
     .slice(0, 6)
     .map((row) => {
-      const project = projectFor({ path: text(row.project.workspace_root), title: text(row.project.title) });
+      const project = projectFor({ path: text(row.project.workspace_root), title: text(row.project.title), routerIndex });
       return {
         id: `t3-done:${row.threadId}`,
         projectId: project.id,
@@ -594,7 +606,7 @@ async function readT3Source({ env, home, now }) {
   const stuck = rows.filter((row) => !archived.has(text(row.threadId)) && !noiseTitle(row.title) && ["failed", "error"].includes(text(row.status)))
     .slice(0, 6)
     .map((row) => {
-      const project = projectFor({ path: text(row.project.workspace_root), title: text(row.project.title) });
+      const project = projectFor({ path: text(row.project.workspace_root), title: text(row.project.title), routerIndex });
       return {
         id: `t3-stuck:${row.threadId}`,
         projectId: project.id,
@@ -647,10 +659,12 @@ export async function readBoardSnapshot({ env = process.env, force = false, now 
     return { ok: true, snapshot: cache.snapshot, cached: true };
   }
   const home = os.homedir();
+  const routersDir = env.PSA_ROUTERS_DIR || "/Users/javeyli/Projects/_governance/personal-super-agent/lines-2026-11-25/routers";
+  const routerIndex = await readRouterProjectIndex(routersDir);
   const [codex, superagent, t3, brief] = await Promise.allSettled([
-    readCodexSource({ home, now }),
-    readSuperagentSource({ env, now }),
-    readT3Source({ env, home, now }),
+    readCodexSource({ home, now, routerIndex }),
+    readSuperagentSource({ env, now, routerIndex }),
+    readT3Source({ env, home, now, routerIndex }),
     readBoardBrief({ env, now: new Date(now) }),
   ]);
   const settled = (result, label) => result.status === "fulfilled" ? result.value
