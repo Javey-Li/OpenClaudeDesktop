@@ -344,6 +344,7 @@ function LineLevel({ project, line, now, onGo, onOpenLink }) {
   const copy = async () => {
     try { await navigator.clipboard.writeText(line.threadId); setCopied(true); window.setTimeout(() => setCopied(false), 1400); } catch { /* clipboard blocked */ }
   };
+  const codexHref = codexThreadHref(line.threadId, line.source);
   const bare = !line.tools?.length && !line.context && !line.models?.segments?.length;
   return <>
     <header className="psl-head psl-head-line">
@@ -364,9 +365,9 @@ function LineLevel({ project, line, now, onGo, onOpenLink }) {
           </p>
         </div>
         <span className="psl-head-actions">
-          {line.source === "codex" && line.threadId && <button type="button" className="psl-open-line"
-            data-href={codexThreadHref(line.threadId, line.source)} title={codexThreadHref(line.threadId, line.source)}
-            onClick={() => onOpenLink?.(codexThreadHref(line.threadId, line.source))}>
+          {codexHref && <button type="button" className="psl-open-line"
+            data-href={codexHref} title={codexHref}
+            onClick={() => onOpenLink?.(codexHref)}>
             <ArrowUpRight size={12} />打开这条线
           </button>}
           {line.threadId && <button type="button" onClick={copy}><Copy size={12} />{copied ? "已复制" : "复制线程 ID"}</button>}
@@ -392,7 +393,7 @@ function LineLevel({ project, line, now, onGo, onOpenLink }) {
         <div><h2 className="psl-detail-title">模型回退链</h2><FallbackChain models={line.models} /></div>
       </section>
     </>}
-    <p className="psl-detail-foot"><span>只读 · 需要批准或重试时，用「打开这条线」回 Codex 会话</span></p>
+    <p className="psl-detail-foot"><span>{codexHref ? "只读 · 需要批准或重试时，用「打开这条线」回 Codex 会话" : "只读 · 批准、重试要回真实会话（左侧列表或 ⌘K）"}</span></p>
   </>;
 }
 
