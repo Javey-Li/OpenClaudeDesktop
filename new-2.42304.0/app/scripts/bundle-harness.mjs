@@ -13,6 +13,8 @@ fs.rmSync(target, { recursive: true, force: true });
 fs.mkdirSync(target, { recursive: true });
 // What the core reads at runtime: bin/codex-app-server.mjs, its package.json, the bridge packages, the profile
 // template and the installed dependencies (whose file: links point into packages/).
+// A checkout may keep node_modules as a symlink to another checkout; follow the
+// top-level link before copying, or codesign rejects the absolute link in the bundle.
 for (const entry of ['package.json', 'bin', 'packages', 'profile', 'node_modules'])
-  fs.cpSync(path.join(source, entry), path.join(target, entry), { recursive: true, verbatimSymlinks: true });
+  fs.cpSync(fs.realpathSync(path.join(source, entry)), path.join(target, entry), { recursive: true, verbatimSymlinks: true });
 console.log(`Bundled the core into ${path.relative(process.cwd(), target)}`);

@@ -193,8 +193,8 @@ function Report({ report, sources }) {
         <dt>{line.label}</dt><dd>{line.text}</dd>
       </div>)}
     </dl>}
-    <p className="psl-report-sources" data-down={down.length || undefined}>
-      {down.length ? `${down.map((source) => source.label).join("、")} 没连上，其余按连上的算。` : `${sources.length} 个来源都连上了：${sources.map((source) => source.label).join(" · ")}`}
+    <p className="psl-report-sources" data-quiet={down.length || undefined}>
+      {down.length ? `${down.map((source) => source.label).join("、")} 没连上；其余按连上的算。` : `${sources.length} 个来源都连上了：${sources.map((source) => source.label).join(" · ")}`}
     </p>
   </section>;
 }
@@ -249,7 +249,7 @@ function TodayLevel({ snapshot, levels, capture, onOpenLink, onGo, refresh, refr
         <h2 id="psl-projects-title">项目</h2>
         <span>{levels.projects.length} 个 · 点开看每条线</span>
       </header>
-      {levels.projects.length === 0 ? <p className="psl-empty">最近 3 天没有任何线。</p>
+      {levels.projects.length === 0 ? <p className="psl-empty">最近 7 天没有任何线。</p>
         : <div className="psl-grid psl-grid-projects">
           {levels.projects.map((project) => <ProjectCard key={project.id} project={project} now={levels.now}
             onOpen={() => onGo({ level: "project", projectId: project.id })} />)}
@@ -310,7 +310,7 @@ function ProjectLevel({ project, now, onGo }) {
     <section className="psl-section" aria-labelledby="psl-lines-title">
       <header className="psl-section-head">
         <h2 id="psl-lines-title">每条线</h2>
-        <span>工作项 {lines.length} / {counts.lines} · 会话 {counts.sessions} · 最近 3 天</span>
+        <span>工作项 {lines.length} / {counts.lines} · 会话 {counts.sessions} · 最近 7 天</span>
         <SegmentedControl label="按状态筛选" value={filter} onValueChange={setFilter}
           options={LINE_FILTERS.map((entry) => ({ value: entry.id, label: entry.label }))} />
       </header>
@@ -479,7 +479,7 @@ export function SourceBoardPage({ load, capture, onOpenLink }) {
   let body;
   if (view.level === "project" || view.level === "line") {
     const { project, line } = findLine(levels, view.projectId, view.lineKey);
-    if (!project) body = <Missing onGo={go} label="这个项目最近 3 天没有线了" />;
+    if (!project) body = <Missing onGo={go} label="这个项目最近 7 天没有线了" />;
     else if (view.level === "project") body = <ProjectLevel key={project.id} project={project} now={levels.now} onGo={go} />;
     else if (!line) body = <Missing onGo={go} label="这条线不在最新数据里了" />;
     else body = <LineLevel key={line.key} project={project} line={line} now={levels.now} onGo={go} onOpenLink={onOpenLink} />;

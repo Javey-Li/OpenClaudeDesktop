@@ -138,7 +138,7 @@ export function BriefBoard({ briefs, summary, sources, now }) {
     : summary.stuck ? "有线卡住了"
       : summary.open ? "有线还在跑或等你"
         : "最近的线都收口了";
-  const lede = "只看最近 3 天；更早没动的在「已过去」。";
+  const lede = "只看最近 7 天；更早没动的在「已过去」。";
   const answers = [
     { key: "done", label: "做完了什么", tone: "success", text: doneRows.length ? `最近收口：${top(doneRows)}。` : "最近还没有收口。" },
     { key: "open", label: "没做完什么", tone: "info", text: openRows.length ? `还在跑或等你：${top(openRows)}。` : "现在没有在跑的。" },

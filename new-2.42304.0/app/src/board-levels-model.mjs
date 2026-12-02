@@ -120,7 +120,7 @@ export function buildBoardLevels(snapshot = {}) {
     projects: snapshot.projects ?? [],
     older: snapshot.older?.projects ?? [],
     now,
-    doneWithinMs: 3 * DAY,
+    doneWithinMs: 7 * DAY,
     doneLimit: Infinity,
     superagentDone: true,
   });
@@ -199,7 +199,7 @@ export function buildLevelReport(projects = []) {
       { key: "decide", label: "要你定", text: decide.length ? names(decide) : "没有。" },
       { key: "stuck", label: "卡在哪", text: stuck.length ? names(stuck) : "没有卡住的线。" },
       { key: "running", label: "在跑", text: running.length ? names(running) : "现在没有在跑的线。" },
-      { key: "done", label: "刚收口", text: done.length ? names(done) : "最近 3 天没有收口的。" },
+      { key: "done", label: "刚收口", text: done.length ? names(done) : "最近 7 天没有收口的。" },
     ],
   };
 }

@@ -10,11 +10,12 @@ import { threadKey } from "./board-agent-model.mjs";
 import { firstSentence, plainText } from "./board-text-model.mjs";
 import { assignWorkItemKeys } from "./board-work-item-model.mjs";
 import { buildMorningBriefReport, tokyoDate } from "./board-morning-brief.mjs";
+import { projectFromRouter } from "./router-projects.mjs";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-const RECENT_DAYS = 3;
+const RECENT_DAYS = 7;
 
 const time = (value) => {
   const at = Date.parse(value ?? "");
@@ -41,19 +42,23 @@ export const BOARD_SOURCES = Object.freeze([
 
 const PROJECTS = [
   { id: "fretsense", name: "FretSense", repo: "Javey-Li/FretSense", note: "主产品",
-    patterns: [/\/FretSense(?:\/|$)/i, /FretSense-fleet/i, /fretsense-batch/i, /superagent-fretsense/i] },
+    patterns: [/\/FretSense(?:\/|$)/i, /FretSense-fleet/i, /fretsense-batch/i, /superagent-fretsense/i, /l\d+-fret/i] },
   { id: "delicacy", name: "Delicacy", repo: "Javey-Li/Delicacy-HTML", note: "设计智能",
-    patterns: [/delicacy-html/i, /\/Delicacy(?:\/|$)/i] },
+    patterns: [/delicacy-html/i, /\/Delicacy(?:\/|$)/i, /l\d+-delicacy/i] },
   { id: "guitaros", name: "GuitarOS", repo: "", note: "教学系统",
-    patterns: [/\/guitarOS(?:\/|$)/i, /guitar-brain/i] },
+    patterns: [/\/guitarOS(?:\/|$)/i, /guitar-brain/i, /l\d+-guitar/i] },
   { id: "dawdex", name: "DAWdex", repo: "", note: "暂存",
-    patterns: [/\/DAWdex(?:\/|$)/i] },
+    patterns: [/\/DAWdex(?:\/|$)/i, /l\d+-dawdex/i] },
   { id: "mission", name: "mission", repo: "", note: "个人系统",
-    patterns: [/\/Projects\/mission(?:\/|$)/i] },
+    patterns: [/\/Projects\/mission(?:\/|$)/i, /l\d+-mission/i] },
+  { id: "neuma", name: "Neuma", repo: "", note: "音乐系统",
+    patterns: [/\/Projects\/neuma(?:\/|$)/i, /l\d+-neuma/i, /\bNeuma\b/i] },
+  { id: "dianxu", name: "店序", repo: "", note: "店务",
+    patterns: [/\/店序(?:\/|$)/i, /dianxu/i, /l\d+-dianxu/i] },
   { id: "personal-super-agent", name: "personal-super-agent", repo: "Javey-Li/personal-super-agent", note: "总管",
-    patterns: [/personal-super-agent/i, /dsh-superagent/i, /dshsa-/i, /\/OpenClaudeDesktop(?:\/|$)/i, /\/OpenClaude Desktop(?:\/|$)/i] },
+    patterns: [/personal-super-agent/i, /dsh-superagent/i, /dshsa-/i, /\/OpenClaudeDesktop(?:\/|$)/i, /\/OpenClaude Desktop(?:\/|$)/i, /l\d+-.*psa/i, /l\d+-p\b/i] },
   { id: "obsidian", name: "Obsidian", repo: "", note: "第二大脑",
-    patterns: [/\/Obsidian Vault(?:\/|$)/i] },
+    patterns: [/\/Obsidian Vault(?:\/|$)/i, /l\d+-obsidian/i] },
   { id: "other", name: "其他", repo: "", note: "", patterns: [] },
 ];
 
@@ -67,8 +72,10 @@ const byId = (id) => {
   return { id: project.id, name: project.name, repo: project.repo, note: project.note };
 };
 
-export function projectFor({ path: workspace = "", title = "", repo = "" } = {}) {
-  const matched = PROJECTS.find((project) => project.patterns.some((pattern) => pattern.test(workspace)));
+export function projectFor({ path: workspace = "", title = "", repo = "", threadId = "", routerIndex = null } = {}) {
+  const routed = projectFromRouter({ threadId, title, path: workspace, index: routerIndex });
+  if (routed) return byId(routed);
+  const matched = PROJECTS.find((project) => project.patterns.some((pattern) => pattern.test(workspace) || pattern.test(title)));
   if (matched) return { ...matched, patterns: undefined };
   return { ...otherProject, patterns: undefined, repo: text(repo) };
 }

@@ -64,7 +64,7 @@ html[data-mode="dark"] .psl-page {
 .psl-report-lines dd { margin: 0; color: var(--psb-muted); font-size: 13px; line-height: 1.6; }
 .psl-report-lines div[data-key="decide"] dd { color: var(--psb-ink); }
 .psl-report-sources { margin-top: 14px !important; color: var(--psb-faint); font-size: 11px; }
-.psl-report-sources[data-down] { color: var(--psb-rust); }
+.psl-report-sources[data-quiet] { color: var(--psb-faint); }
 .psl-report-stamp { margin: 10px 0 0 !important; color: var(--psb-faint); font-size: 11px; }
 .psl-report-notice { margin: 10px 0 0 !important; color: var(--psb-faint); font-size: 12px; line-height: 1.6; }
 .psl-report-notice[data-tone="alert"] { color: var(--psb-rust); }
