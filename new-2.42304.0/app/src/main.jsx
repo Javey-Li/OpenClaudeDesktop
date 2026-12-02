@@ -2570,6 +2570,8 @@ function App({ side = 0, initialSession = null }) {
       // window's layout (a relaunch, or the session a new window was opened for: main.cjs windowLayout).
       if (side > 0 && initialSession && b.connected) navigate(initialSession);
       if (side === 0 && b.connected) restoreWindowLayout(b.windowLayout);
+      // The owner's home: with no session restored, a Code window opens on the board.
+      if (side === 0 && !currentRef.current && modeRef.current === 'code') setSection('board');
     } catch (e) {
       setError(e.message);
     } finally {
@@ -3404,6 +3406,10 @@ function App({ side = 0, initialSession = null }) {
   function applySharedConfig(shared) {
     setBoot((value) => value?.config ? { ...value, config: { ...value.config, ...shared } } : value);
     setLocalPreferences(appearancePreferences(shared));
+    if (typeof shared.sidebarCollapsed === "boolean" && shared.sidebarCollapsed !== collapsedRef.current) {
+      collapsedRef.current = shared.sidebarCollapsed;
+      setCollapsed(shared.sidebarCollapsed);
+    }
     if (typeof shared.theme === "string") setTheme(shared.theme);
     if (typeof shared.displayName === "string") setDisplayName(shared.displayName);
   }
@@ -5038,6 +5044,10 @@ function App({ side = 0, initialSession = null }) {
     setBoot(value => ({...value, config:saved}));
     setLocalPreferences(appearancePreferences(saved));
     setSpeed(savedSpeed(saved));
+    if (typeof saved.sidebarCollapsed === "boolean" && saved.sidebarCollapsed !== collapsedRef.current) {
+      collapsedRef.current = saved.sidebarCollapsed;
+      setCollapsed(saved.sidebarCollapsed);
+    }
     const ownModel = !!currentRef.current && sessionModel.current?.id === currentRef.current;
     for (const key of ["theme","model","effort","mode","displayName","permission"]) {
       const setters = {theme:setTheme,model:setModel,effort:setEffort,mode:setMode,displayName:setDisplayName,permission:setPermission};
@@ -6651,6 +6661,7 @@ function App({ side = 0, initialSession = null }) {
         ) : section === "board" && !PANE_WINDOW ? (
           <SourceBoardPage load={api ? (options) => call("board", options) : null}
             capture={api ? (payload) => call("board-capture", payload) : null}
+            sidebarCollapsed={effectiveCollapsed} onExpandSidebar={expandSidebar}
             onOpenLink={(url) => call("external", { url }).catch(() => {})} />
         ) : (
         <SourceTileLayout layout={displayLayout} onLayoutChange={PANE_WINDOW ? () => {} : changeTileLayout} tiles={tileDefs} hasPane={hasPane} onTileTearOff={PANE_WINDOW ? () => false : tearOffTile} restoreKey={tileOwner} onRestoreLayout={restoreTileLayout} tileHosts={tileStore}

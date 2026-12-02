@@ -368,6 +368,7 @@ function SettingsContent({ presence, config, model, effort, permission, boot, bu
       // shared-21 user menu Language (y1Z3orIe9Z) / ca25db325 general › Language: here a select; changing it reloads the window.
       row('locale',t('Language'),t('The language of menus, settings and other interface text.'),<SourceSelect label={t('Language')} value={getLocale()} align="end" items={LOCALES.map(entry=>({value:entry.locale,label:entry.localName}))}
         onChange={value=>{if(value!==getLocale())void Promise.resolve(onSave({locale:value})).then(()=>{try{globalThis.sessionStorage?.setItem('code-desktop:reopen-settings','preferences');}catch{}globalThis.location?.reload();},()=>{});}}/>,'Language 语言'),
+      row('sidebarCollapsed',t('Show sidebar'),t('Show the sidebar when the app opens. Off starts on the board with the full width; ⌘B still toggles it.'),<SettingSwitch label={t('Show sidebar')} checked={shownValue('sidebarCollapsed',config.sidebarCollapsed)!==true} onChange={value=>save('sidebarCollapsed',!value)}/>),
     ]},
     {tab:'preferences',title:'Profile',rows:[{id:'name',label:t('What should we call you?'),description:t('Used only in this app.'),below:<SourceProfileSetting value={config.displayName || ''} onSave={value=>onSave({displayName:value})}/>}]},
     personaGroup({config,onSave,desktopCall}),

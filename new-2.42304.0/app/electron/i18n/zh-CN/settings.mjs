@@ -3,6 +3,8 @@ export default {
   // Navigation, sections and search
   'Preferences': '偏好设置',
   'Theme': '主题',
+  'Show sidebar': '显示边栏',
+  'Show the sidebar when the app opens. Off starts on the board with the full width; ⌘B still toggles it.': '打开 App 时显示边栏。关闭后直接落在总看板，内容占满宽度；⌘B 仍可随时切换。',
   'Usage': '用量',
   'Code': '代码',
   'Instructions': '指令',
