@@ -7,6 +7,7 @@ import { CAPTURE_PROJECTS, relativeLabel } from "./board-view-model.mjs";
 import { LINE_FILTERS, buildBoardLevels, filterLines, findLine } from "./board-levels-model.mjs";
 import { sessionRoleLabel } from "./board-work-item-model.mjs";
 import { plainText } from "./board-text-model.mjs";
+import { codexThreadHref } from "./board-open-model.mjs";
 import {
   ContextMap, FallbackChain, LineMonitor, SOURCE_LABELS, StateChip, StateGlyph, ToolCallGroup,
 } from "./agent-state-components.jsx";
@@ -223,7 +224,7 @@ function ProjectCard({ project, now, onOpen }) {
   </button>;
 }
 
-function TodayLevel({ snapshot, levels, capture, onOpenLink, onGo, refresh, refreshing }) {
+function TodayLevel({ snapshot, levels, capture, onOpenLink, onGo, refresh, refreshing, sidebarCollapsed, onExpandSidebar }) {
   return <>
     <header className="psb-masthead psl-masthead">
       <div className="psb-masthead-top">
@@ -236,6 +237,7 @@ function TodayLevel({ snapshot, levels, capture, onOpenLink, onGo, refresh, refr
           <p className="psb-date">{dateLabel(snapshot.generatedAt)} · {timeLabel(snapshot.generatedAt)} 更新</p>
         </div>
         <div className="psb-masthead-actions">
+          {sidebarCollapsed && <SourceSettingsButton variant="ghost" icon="Sidebar" size="sm" onClick={onExpandSidebar}>显示边栏</SourceSettingsButton>}
           <SourceSettingsButton variant="ghost" icon="ArrowClockwise" size="sm" busy={refreshing} onClick={refresh}>刷新</SourceSettingsButton>
         </div>
       </div>
@@ -362,6 +364,11 @@ function LineLevel({ project, line, now, onGo, onOpenLink }) {
           </p>
         </div>
         <span className="psl-head-actions">
+          {line.source === "codex" && line.threadId && <button type="button" className="psl-open-line"
+            data-href={codexThreadHref(line.threadId, line.source)} title={codexThreadHref(line.threadId, line.source)}
+            onClick={() => onOpenLink?.(codexThreadHref(line.threadId, line.source))}>
+            <ArrowUpRight size={12} />打开这条线
+          </button>}
           {line.threadId && <button type="button" onClick={copy}><Copy size={12} />{copied ? "已复制" : "复制线程 ID"}</button>}
           {line.href && <button type="button" onClick={() => onOpenLink?.(line.href)}><ArrowUpRight size={12} />打开原页面</button>}
         </span>
@@ -385,7 +392,7 @@ function LineLevel({ project, line, now, onGo, onOpenLink }) {
         <div><h2 className="psl-detail-title">模型回退链</h2><FallbackChain models={line.models} /></div>
       </section>
     </>}
-    <p className="psl-detail-foot"><span>只读 · 批准、重试要回真实会话（左侧列表或 ⌘K）</span></p>
+    <p className="psl-detail-foot"><span>只读 · 需要批准或重试时，用「打开这条线」回 Codex 会话</span></p>
   </>;
 }
 
@@ -422,7 +429,7 @@ function ErrorState({ error, onRetry }) {
   </div>;
 }
 
-export function SourceBoardPage({ load, capture, onOpenLink }) {
+export function SourceBoardPage({ load, capture, onOpenLink, sidebarCollapsed = false, onExpandSidebar }) {
   const [state, setState] = useState({ status: "loading" });
   const [view, setView] = useState({ level: "today" });
   const pageRef = useRef(null);
@@ -485,6 +492,7 @@ export function SourceBoardPage({ load, capture, onOpenLink }) {
     else body = <LineLevel key={line.key} project={project} line={line} now={levels.now} onGo={go} onOpenLink={onOpenLink} />;
   } else {
     body = <TodayLevel snapshot={snapshot} levels={levels} capture={capture} onOpenLink={onOpenLink} onGo={go}
+      sidebarCollapsed={sidebarCollapsed} onExpandSidebar={onExpandSidebar}
       refresh={() => refresh({ force: true })} refreshing={state.refreshing} />;
   }
   const levelKey = view.level === "today" ? "today" : view.level === "project" ? `p:${view.projectId}` : `l:${view.lineKey}`;

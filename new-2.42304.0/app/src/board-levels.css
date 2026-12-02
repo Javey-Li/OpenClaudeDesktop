@@ -240,6 +240,7 @@ html[data-mode="dark"] .psl-page {
   color: var(--psb-muted); font-size: 12px; transition: color .16s ease, background-color .16s ease;
 }
 .psl-head-actions button:hover { background: var(--psa-chip-bg); color: var(--psb-ink); }
+.psl-head-actions .psl-open-line { color: var(--psb-ink); }
 
 /* ---------- level 3 sections: flat, separated by air and one hairline ---------- */
 

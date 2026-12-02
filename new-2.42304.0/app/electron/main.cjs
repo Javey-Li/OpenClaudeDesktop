@@ -2051,8 +2051,9 @@ app.whenReady().then(async () => {
     // user name is invented. Existing profiles keep whatever they saved.
     displayName: "",
     sidebarWidth: 288,
-    // shared-2 Zm {collapsed:false, sidebarWidth:288}: collapsed persists with width.
-    sidebarCollapsed: false,
+    // The owner's home is the board; the sidebar starts folded. View > Show Sidebar
+    // and Settings > Preferences > Appearance keep an explicit choice.
+    sidebarCollapsed: true,
     stats: {},
     activity: { startedAt: new Date().toISOString(), days: {} },
     sidebarPreferences: {},
@@ -2078,6 +2079,14 @@ app.whenReady().then(async () => {
     keepAwakeOnBattery: true,
     ...config,
   };
+  // Existing profiles made before the board became home: collapse once, then
+  // keep whatever the owner chooses from then on.
+  const { applySidebarHomeDefault } = await import("./sidebar-home-default.mjs");
+  const sidebarHome = applySidebarHomeDefault(config);
+  config = sidebarHome.config;
+  if (sidebarHome.changed) {
+    try { save(); } catch (error) { console.warn("Couldn’t save the sidebar home default:", error?.message ?? error); }
+  }
   // Task complete offers only Off/Banners (c71860c77:2004-2029); an older saved 'badge' reads as Banners.
   if (config.completeNotifications === "badge") config.completeNotifications = "banner";
   // R2-sections: config.sidebarSections (shared-52 kp/Bp). Only an existing record is kept in step here; the sections
@@ -4069,7 +4078,8 @@ app.whenReady().then(async () => {
       case "external": {
         const url = new URL(p.url);
         // mailto:/tel: as the composer's link bubble opens them (ca80fca8d KM zM /^(https?|mailto|tel):/i).
-        if (!["https:", "http:", "mailto:", "tel:"].includes(url.protocol))
+        // codex: is the board's "open this line" deep link into the Codex app.
+        if (!["https:", "http:", "mailto:", "tel:", "codex:"].includes(url.protocol))
           throw new Error("Unsupported URL.");
         await shell.openExternal(url.href);
         return true;
