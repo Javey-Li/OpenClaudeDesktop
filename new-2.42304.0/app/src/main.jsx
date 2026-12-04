@@ -6661,8 +6661,12 @@ function App({ side = 0, initialSession = null }) {
         ) : section === "board" && !PANE_WINDOW ? (
           <SourceBoardPage load={api ? (options) => call("board", options) : null}
             capture={api ? (payload) => call("board-capture", payload) : null}
+            loadNotes={api ? (projectId) => call("board-notes", { projectId }) : null}
+            leaveNote={api ? (payload) => call("board-note", payload) : null}
             sidebarCollapsed={effectiveCollapsed} onExpandSidebar={expandSidebar}
-            onOpenLink={(url) => call("external", { url }).catch(() => {})} />
+            onOpenLink={(url) => url.startsWith("codex:")
+              ? call("external", { url })
+              : call("external", { url }).catch(() => {})} />
         ) : (
         <SourceTileLayout layout={displayLayout} onLayoutChange={PANE_WINDOW ? () => {} : changeTileLayout} tiles={tileDefs} hasPane={hasPane} onTileTearOff={PANE_WINDOW ? () => false : tearOffTile} restoreKey={tileOwner} onRestoreLayout={restoreTileLayout} tileHosts={tileStore}
           renderTile={(tileId, tileApi) => tileId === "session" ? (

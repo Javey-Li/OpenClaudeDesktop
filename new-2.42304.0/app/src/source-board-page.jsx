@@ -288,11 +288,44 @@ function LineCard({ line, now, onOpen }) {
   </button>;
 }
 
-function ProjectLevel({ project, now, onGo }) {
+function ProjectLevel({ project, now, onGo, sidebarCollapsed, onExpandSidebar, loadNotes, leaveNote }) {
   const [filter, setFilter] = useState("all");
   const [pastOpen, setPastOpen] = useState(false);
+  const [notes, setNotes] = useState([]);
+  const [noteText, setNoteText] = useState("");
+  const [noteBusy, setNoteBusy] = useState(false);
+  const [noteNotice, setNoteNotice] = useState("");
+  const loadNotesRef = useRef(loadNotes);
+  loadNotesRef.current = loadNotes;
   const lines = useMemo(() => filterLines(project.lines, filter), [project.lines, filter]);
   const { counts } = project;
+  useEffect(() => {
+    let live = true;
+    setNotes([]);
+    setNoteNotice("");
+    Promise.resolve(loadNotesRef.current?.(project.id)).then((rows) => {
+      if (live && Array.isArray(rows)) setNotes(rows);
+    }, () => {});
+    return () => { live = false; };
+  }, [project.id]);
+  const submitNote = async (event) => {
+    event.preventDefault();
+    const value = noteText.trim();
+    if (!value || noteBusy) return;
+    setNoteBusy(true);
+    setNoteNotice("");
+    try {
+      const result = await leaveNote?.({ projectId: project.id, projectName: project.name, text: value });
+      if (!result?.ok) throw new Error(result?.error || "没留上，再试一次。");
+      if (result.note) setNotes((previous) => [result.note, ...previous]);
+      setNoteText("");
+      setNoteNotice(result.message || "已留给总管。");
+    } catch (error) {
+      setNoteNotice(error?.message || "没留上，再试一次。");
+    } finally {
+      setNoteBusy(false);
+    }
+  };
   return <>
     <header className="psl-head">
       <Crumbs trail={[{ id: "today", label: "今天的局面", view: { level: "today" } }, { id: project.id, label: project.name }]} onGo={onGo} />
@@ -301,14 +334,35 @@ function ProjectLevel({ project, now, onGo }) {
           <h1>{project.name}</h1>
           <p className="psl-head-sub">{[project.note, project.repo].filter(Boolean).join(" · ") || "没有登记仓库"} · 统计口径：工作项为主 · 会话 {counts.sessions}</p>
         </div>
-        <span className="psl-stats psl-stats-head">
-          <Stat value={counts.running} label="在跑" tone="running" />
-          <Stat value={counts.decide} label="要你定" tone="decide" />
-          <Stat value={counts.stuck} label="卡住" tone="stuck" />
-          <Stat value={counts.done} label="收口" tone="done" />
+        <span className="psl-head-side">
+          {sidebarCollapsed && <SourceSettingsButton variant="ghost" icon="Sidebar" size="sm" onClick={onExpandSidebar}>显示边栏</SourceSettingsButton>}
+          <span className="psl-stats psl-stats-head">
+            <Stat value={counts.running} label="在跑" tone="running" />
+            <Stat value={counts.decide} label="要你定" tone="decide" />
+            <Stat value={counts.stuck} label="卡住" tone="stuck" />
+            <Stat value={counts.done} label="收口" tone="done" />
+          </span>
         </span>
       </div>
     </header>
+    <section className="psl-note" aria-label="给这个项目的总管留句话">
+      <form className="psl-note-form" onSubmit={submitNote}>
+        <label className="psl-note-label" htmlFor={`psl-note-${project.id}`}>给这个项目的总管留句话</label>
+        <div className="psl-note-row">
+          <input id={`psl-note-${project.id}`} value={noteText} disabled={noteBusy}
+            onChange={(event) => { setNoteText(event.target.value); setNoteNotice(""); }}
+            placeholder="一句话，总管会看到…" />
+          <Button variant="secondary" size="sm" type="submit" loading={noteBusy}
+            disabled={!noteText.trim() || noteBusy}>留给总管</Button>
+        </div>
+      </form>
+      {noteNotice && <p className="psl-note-notice" role="status">{noteNotice}</p>}
+      {notes.length > 0 && <ul className="psl-note-list" aria-label="刚留的话">
+        {notes.slice(0, 5).map((note) => <li key={note.id}>
+          <span>{note.text}</span><time>{relativeLabel(note.at, now)}</time>
+        </li>)}
+      </ul>}
+    </section>
     <section className="psl-section" aria-labelledby="psl-lines-title">
       <header className="psl-section-head">
         <h2 id="psl-lines-title">每条线</h2>
@@ -337,14 +391,20 @@ function ProjectLevel({ project, now, onGo }) {
 
 /* ---------- level 3: 线详情 ---------- */
 
-function LineLevel({ project, line, now, onGo, onOpenLink }) {
+function LineLevel({ project, line, now, onGo, onOpenLink, sidebarCollapsed, onExpandSidebar }) {
   const [copied, setCopied] = useState(false);
+  const [openError, setOpenError] = useState("");
   const report = useMemo(() => plainText(line.displayReport || line.report || line.detail).replace(/\n/g, " "),
     [line.displayReport, line.report, line.detail]);
   const copy = async () => {
     try { await navigator.clipboard.writeText(line.threadId); setCopied(true); window.setTimeout(() => setCopied(false), 1400); } catch { /* clipboard blocked */ }
   };
   const codexHref = codexThreadHref(line.threadId, line.source);
+  const openCodex = async () => {
+    setOpenError("");
+    try { await onOpenLink?.(codexHref); }
+    catch { setOpenError("没打开 Codex。确认它装在这台 Mac 上，再试一次。"); }
+  };
   const bare = !line.tools?.length && !line.context && !line.models?.segments?.length;
   return <>
     <header className="psl-head psl-head-line">
@@ -365,15 +425,17 @@ function LineLevel({ project, line, now, onGo, onOpenLink }) {
           </p>
         </div>
         <span className="psl-head-actions">
+          {sidebarCollapsed && <button type="button" onClick={onExpandSidebar}>显示边栏</button>}
           {codexHref && <button type="button" className="psl-open-line"
-            data-href={codexHref} title={codexHref}
-            onClick={() => onOpenLink?.(codexHref)}>
+            data-href={codexHref} title="在 Codex 中打开这条线"
+            onClick={openCodex}>
             <ArrowUpRight size={12} />打开这条线
           </button>}
           {line.threadId && <button type="button" onClick={copy}><Copy size={12} />{copied ? "已复制" : "复制线程 ID"}</button>}
           {line.href && <button type="button" onClick={() => onOpenLink?.(line.href)}><ArrowUpRight size={12} />打开原页面</button>}
         </span>
       </div>
+      {openError && <p className="psl-open-error" role="status">{openError}</p>}
     </header>
 
     <section className="psl-detail" aria-label="单线监视">
@@ -430,7 +492,7 @@ function ErrorState({ error, onRetry }) {
   </div>;
 }
 
-export function SourceBoardPage({ load, capture, onOpenLink, sidebarCollapsed = false, onExpandSidebar }) {
+export function SourceBoardPage({ load, capture, onOpenLink, sidebarCollapsed = false, onExpandSidebar, loadNotes, leaveNote }) {
   const [state, setState] = useState({ status: "loading" });
   const [view, setView] = useState({ level: "today" });
   const pageRef = useRef(null);
@@ -488,9 +550,11 @@ export function SourceBoardPage({ load, capture, onOpenLink, sidebarCollapsed = 
   if (view.level === "project" || view.level === "line") {
     const { project, line } = findLine(levels, view.projectId, view.lineKey);
     if (!project) body = <Missing onGo={go} label="这个项目最近 7 天没有线了" />;
-    else if (view.level === "project") body = <ProjectLevel key={project.id} project={project} now={levels.now} onGo={go} />;
+    else if (view.level === "project") body = <ProjectLevel key={project.id} project={project} now={levels.now} onGo={go}
+      sidebarCollapsed={sidebarCollapsed} onExpandSidebar={onExpandSidebar} loadNotes={loadNotes} leaveNote={leaveNote} />;
     else if (!line) body = <Missing onGo={go} label="这条线不在最新数据里了" />;
-    else body = <LineLevel key={line.key} project={project} line={line} now={levels.now} onGo={go} onOpenLink={onOpenLink} />;
+    else body = <LineLevel key={line.key} project={project} line={line} now={levels.now} onGo={go} onOpenLink={onOpenLink}
+      sidebarCollapsed={sidebarCollapsed} onExpandSidebar={onExpandSidebar} />;
   } else {
     body = <TodayLevel snapshot={snapshot} levels={levels} capture={capture} onOpenLink={onOpenLink} onGo={go}
       sidebarCollapsed={sidebarCollapsed} onExpandSidebar={onExpandSidebar}
