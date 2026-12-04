@@ -2059,6 +2059,7 @@ app.whenReady().then(async () => {
     sidebarPreferences: {},
     sessionMetadata: {},
     customGroups: [],
+    projectNotes: [],
     pinnedOrder: [],
     // Fidelity F08: persisted Folder/Custom section order (sidebar-groups.js:19700-19728).
     projectOrder: [],
@@ -3507,6 +3508,32 @@ app.whenReady().then(async () => {
       case "router-board": return (await import("./router-board.mjs")).readRouterBoard();
       case "board": return (await import("./board-aggregator.mjs")).readBoardSnapshot(p ?? {});
       case "board-capture": return (await import("./board-capture.mjs")).createBoardCapture(p ?? {});
+      case "board-note": {
+        const { normalizeProjectNote, addProjectNote } = await import("../src/board-notes-model.mjs");
+        const built = normalizeProjectNote(p ?? {}, { id: require("node:crypto").randomUUID(), now: new Date().toISOString() });
+        if (!built.ok) return { ok: false, error: built.reason };
+        config.projectNotes = addProjectNote(config.projectNotes || [], built.note);
+        save();
+        emitConfig();
+        let message = "已留给总管。";
+        if (process.env.INSPIRATION_POOL_URL) {
+          try {
+            const { dropToInspiration } = await import("./board-capture.mjs");
+            const pool = await dropToInspiration({
+              mode: "note", text: built.note.text,
+              project: { id: built.note.projectId, name: built.note.projectName },
+            }, { env: process.env });
+            if (!pool?.ok) message = "已留给总管；灵感池没开着，先留在看板。";
+          } catch {
+            message = "已留给总管；灵感池没开着，先留在看板。";
+          }
+        }
+        return { ok: true, note: built.note, message };
+      }
+      case "board-notes": {
+        const { projectNotesFor } = await import("../src/board-notes-model.mjs");
+        return projectNotesFor(config.projectNotes || [], typeof p?.projectId === "string" ? p.projectId : "");
+      }
       case "workflow-pause": return workflowService.pause(p.id,p.paused===true);
       case "workflow-save": return workflowService.save(p.id,{scope:p.scope==="user"?"user":"project",name:typeof p.name==="string"?p.name.slice(0,200):undefined,overwrite:p.overwrite===true});
       case "workflow-settings": return workflowSettings();
