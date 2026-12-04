@@ -241,6 +241,25 @@ html[data-mode="dark"] .psl-page {
 }
 .psl-head-actions button:hover { background: var(--psa-chip-bg); color: var(--psb-ink); }
 .psl-head-actions .psl-open-line { color: var(--psb-ink); }
+.psl-head-side { display: flex; flex: none; align-items: center; gap: 18px; flex-wrap: wrap; justify-content: flex-end; }
+.psl-open-error { margin: 10px 0 0 !important; color: var(--psb-muted); font-size: 12px; }
+
+/* Project note: one line above the lines, no card and no boxed form. */
+.psl-note { width: 100%; max-width: var(--psl-max); margin: 0 auto; padding: 20px 0 24px; border-bottom: 1px solid var(--psb-rule-soft); }
+.psl-note-form { display: grid; gap: 9px; }
+.psl-note-label { color: var(--psb-faint); font-size: 11.5px; letter-spacing: .08em; }
+.psl-note-row { display: flex; align-items: center; gap: 10px; }
+.psl-note-row input {
+  flex: 1; min-width: 0; height: 36px; padding: 0 0 7px; border: 0; border-bottom: 1px solid var(--psb-rule);
+  border-radius: 0; background: transparent; color: var(--psb-ink); font: inherit; font-size: 14px;
+}
+.psl-note-row input::placeholder { color: var(--psb-faint); }
+.psl-note-row input:focus { outline: none; border-bottom-color: var(--psb-ink); }
+.psl-note-notice { margin: 9px 0 0 !important; color: var(--psb-faint); font-size: 11.5px; }
+.psl-note-list { display: grid; gap: 7px; margin: 13px 0 0; padding: 0; list-style: none; }
+.psl-note-list li { display: flex; align-items: baseline; gap: 12px; color: var(--psb-muted); font-size: 12.5px; line-height: 1.6; }
+.psl-note-list li span { min-width: 0; overflow-wrap: anywhere; }
+.psl-note-list time { flex: none; color: var(--psb-faint); font-size: 11px; }
 
 /* ---------- level 3 sections: flat, separated by air and one hairline ---------- */
 
