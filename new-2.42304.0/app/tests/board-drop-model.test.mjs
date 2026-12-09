@@ -20,6 +20,11 @@ test("notes, links and one image become inspiration pool drop payloads", () => {
   assert.equal(buildInspirationDraft({ mode: "image", image: { name: "x.txt", type: "text/plain", data: "YWJj" } }).ok, false);
 });
 
+test("a project note carries the project tag into the pool payload", () => {
+  assert.deepEqual(buildInspirationDraft({ mode: "note", text: "先修第 51 页", project: { id: "fretsense", name: "FretSense" } }).payload,
+    { kind: "note", value: "先修第 51 页", project: { id: "fretsense", name: "FretSense" }, tags: ["fretsense"] });
+});
+
 test("created and duplicate responses are distinct visible successes", async () => {
   for (const [httpStatus, status, message] of [[200, "created", "已放进灵感池。"], [409, "duplicate", "这条已经在灵感池里了。"]]) {
     const result = await dropToInspiration({ mode: "note", text: "合成想法" }, {

@@ -15,12 +15,18 @@ export function localInspirationEndpoint(base) {
   return url.toString();
 }
 
-export function buildInspirationDraft({ mode = "note", text: value = "", image = null } = {}) {
+const projectTag = (project) => {
+  const id = text(project?.id);
+  if (!id) return {};
+  return { project: { id, name: text(project?.name) || id }, tags: [id] };
+};
+
+export function buildInspirationDraft({ mode = "note", text: value = "", image = null, project = null } = {}) {
   if (mode === "image") {
     if (!image?.name || !text(image.type).startsWith("image/")) return { ok: false, reason: "请选一张图片。" };
     if (typeof image.data !== "string" || !/^[A-Za-z0-9+/]+={0,2}$/.test(image.data)) return { ok: false, reason: "图片没读好，请重新选。" };
     if (image.data.length * 3 / 4 > MAX_IMAGE_BYTES) return { ok: false, reason: "图片不能超过 16 MB。" };
-    return { ok: true, payload: { kind: "image", value: image.name, name: image.name, data: image.data } };
+    return { ok: true, payload: { kind: "image", value: image.name, name: image.name, data: image.data, ...projectTag(project) } };
   }
   const input = String(value ?? "").trim();
   if (!input) return { ok: false, reason: "先写点什么。" };
@@ -28,7 +34,7 @@ export function buildInspirationDraft({ mode = "note", text: value = "", image =
     let url;
     try { url = new URL(input); } catch { return { ok: false, reason: "这个链接还读不出来。" }; }
     if (!/^https?:$/.test(url.protocol)) return { ok: false, reason: "只收 http 或 https 链接。" };
-    return { ok: true, payload: { kind: "url", value: input } };
+    return { ok: true, payload: { kind: "url", value: input, ...projectTag(project) } };
   }
-  return { ok: true, payload: { kind: "note", value: input } };
+  return { ok: true, payload: { kind: "note", value: input, ...projectTag(project) } };
 }
