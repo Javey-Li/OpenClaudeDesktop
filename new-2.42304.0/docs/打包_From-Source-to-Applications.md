@@ -4,7 +4,7 @@
 
 ## 一句话
 
-标准路径是 `npm run package`，一条命令。`scripts/prepare-package-assets.mjs` 会从本机 2.x 版本库自动补 `reference/` 链接，生成 `public/assets` 缺的 CSS、字体和 spark，补 `build/icon.icns`、Cowork 磁盘和本地 Electron zip；不再跑 `prepare:ui`，所以不需要 `vendor/deepseek-harness`。`vite build` 之后 `scripts/rewrite-dist-assets.mjs` 会把 public CSS 里的根绝对 `/assets` 改相对路径。
+标准路径是 `npm run package`，一条命令。`scripts/prepare-package-assets.mjs` 会从本机 2.x 版本库自动补 `reference/` 链接，生成 `public/assets` 缺的 CSS、字体和 spark，补 `public/reference` 的 lottie 文件、`build/icon.icns`、Cowork 磁盘和本地 Electron zip；不再跑 `prepare:ui`，所以不需要 `vendor/deepseek-harness`。`vite build` 之后 `scripts/rewrite-dist-assets.mjs` 会把 public CSS 里的根绝对 `/assets` 改相对路径。
 
 ## 资源从哪来
 

@@ -84,6 +84,13 @@ if (!exists(path.join(root, "public/assets/legacy-utilities.css"))) {
   if (before !== null && read(manifest) !== before) write(manifest, before);
 }
 
+// source-pet imports these two public files directly; prepare-ui used to copy
+// them out of the 2.2553.1 snapshot.
+copyIfMissing(path.join(root, "public/reference/lottie-player.js"),
+  path.join(reference, "current-2.2553.1/ion-dist/assets/v1/cf27cae7f-IGfSpeOJ.js"));
+copyIfMissing(path.join(root, "public/reference/clawd-laptop.json"),
+  path.join(reference, "current-2.2553.1/ion-dist/assets/v1/c838f53ee-DqwARLA7.json"));
+
 copyIfMissing(path.join(root, "build/icon.icns"), "/Applications/OpenClaude Desktop.app/Contents/Resources/electron.icns");
 
 // Packager otherwise downloads Electron over the network. A local zip from the
