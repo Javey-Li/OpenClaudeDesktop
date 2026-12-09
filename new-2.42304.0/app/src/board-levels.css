@@ -244,8 +244,11 @@ html[data-mode="dark"] .psl-page {
 .psl-head-side { display: flex; flex: none; align-items: center; gap: 18px; flex-wrap: wrap; justify-content: flex-end; }
 .psl-open-error { margin: 10px 0 0 !important; color: var(--psb-muted); font-size: 12px; }
 
-/* Project note: one line above the lines, no card and no boxed form. */
-.psl-note { width: 100%; max-width: var(--psl-max); margin: 0 auto; padding: 20px 0 24px; border-bottom: 1px solid var(--psb-rule-soft); }
+/* Project note: one line above the lines, no card and no boxed form. The
+   gutter is the page column's gutter, so the input and button line up with
+   the title and cards instead of spanning the wider section box. */
+.psl-note { position: relative; width: 100%; max-width: var(--psl-max); margin: 0 auto; padding: 20px var(--psl-gutter) 24px; }
+.psl-note::after { content: ""; position: absolute; left: var(--psl-gutter); right: var(--psl-gutter); bottom: 0; height: 1px; background: var(--psb-rule-soft); }
 .psl-note-form { display: grid; gap: 9px; }
 .psl-note-label { color: var(--psb-faint); font-size: 11.5px; letter-spacing: .08em; }
 .psl-note-row { display: flex; align-items: center; gap: 10px; }

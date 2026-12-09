@@ -818,6 +818,8 @@ export function SourceSidebar({
   const preferences = sectionsList ? sectionsPreferences(legacyPreferences, sectionsList) : normalizeSidebarPreferences(legacyPreferences);
   const preferencesLive = useRef(preferences); preferencesLive.current = preferences;
   const [menu, setMenuState] = useState(null);
+  const [boardMoreOpen, setBoardMoreOpen] = useState(false);
+  useEffect(() => { if (section !== "board") setBoardMoreOpen(false); }, [section]);
   // shared-50 G collapsedGroups: folded group keys persist with the sidebar preferences (`closed` is set below, after
   // the sections layout, which folds its sections by their own collapsed flag).
   // Every open gets a fresh token so the popup remounts instead of re-targeting
@@ -1634,10 +1636,19 @@ export function SourceSidebar({
     viewAll: { onViewAll: onViewAllSessions ? () => onViewAllSessions() : undefined, listSettled: !listLoading, archivedInHand: listedSessions.some(sessionArchived) },
   };
   // pw u (sidebar-groups.js:5241): the whole IO identity (main.jsx accountIdentity), ellipsized by CSS.
+  const boardRows = [["New", "Add", "new"], ["总看板", "Grid", "board"], ["Projects", "Projects", "projects"]];
+  const boardMoreRows = [["Artifacts", "Artifacts", "artifacts"], ["Routines", "Clock", "routines"], ["Customize", "Tool", "customize"]];
   const primaryRows = mode === 'code'
-    ? [["New", "Add", "new"], ["总看板", "Grid", "board"], ["Projects", "Projects", "projects"], ["Artifacts", "Artifacts", "artifacts"], ["Routines", "Clock", "routines"], ["Customize", "Tool", "customize"]]
+    ? section === 'board'
+      ? [...boardRows, ...(boardMoreOpen ? boardMoreRows : []), ["More", "CaretDown", "more"]]
+      : [...boardRows, ...boardMoreRows]
     : [["New", "Add", "new"], ["Projects", "Projects", "projects"], ["Artifacts", "Artifacts", "artifacts"], ["Scheduled", "Clock", "routines"], ["Design", "Palette", "design"], ["Customize", "Tool", "customize"]];
   const renderNavRow = ([label, icon, key]) => {
+    if (key === "more") return <button key="more" type="button" className="source-sidebar-nav-row group" data-row="" data-roving-item=""
+      aria-expanded={boardMoreOpen} onClick={() => setBoardMoreOpen((open) => !open)}>
+      <span className="source-leading-slot"><Icon name="CaretDown" size={16} className={boardMoreOpen ? "rotate-180" : undefined} /></span>
+      <span className="flex min-w-0 flex-1 items-center"><span>{t("More")}</span></span>
+    </button>;
     const selected = key === "new" ? section === "new" && !current : section === key;
     // shared-21 ND (:7590-7597) puts "group" on every plain row button, so the
     // New glyph's group-hover / group-data-[selected=focused] utilities resolve.
